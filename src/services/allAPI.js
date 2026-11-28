@@ -8,6 +8,10 @@ export const loginAPI=async(userData)=>{
     return apiService("POST","/login",userData)
 }
 
+export const updateUserAPI=async(userData)=>{
+    return apiService("PUT","/update-user",userData)
+}
+
 export const logoutAPI=async()=>{
     return apiService("POST","/logout")
 }
@@ -70,4 +74,16 @@ export const getAllEntriesAPI=async(id)=>{
 
 export const createEntryAPI=async(id,entryData)=>{
     return apiService("POST",`/create-entry/${id}`,entryData)
+}
+
+export const editEntryAPI=async(id,entryData)=>{
+    return apiService("PUT",`/edit-entry/${id}`,entryData)
+}
+
+export const removeEntryAPI=async(id)=>{
+    return apiService("DELETE",`/remove-entry/${id}`)
+}
+
+export const getPublicEntriesAPI = async (gameId) => {
+    return apiService("POST", '/public-entries', { gameId })
 }

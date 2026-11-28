@@ -9,7 +9,7 @@ import {
   Hourglass,
   CircleCheck,
   Image,
-  Images,
+  Globe,
   Pencil,
   Plus,
   Route,
@@ -68,19 +68,14 @@ import {
   changeStatusAPI,
   createEntryAPI,
   createTimelineAPI,
+  editEntryAPI,
   getAllEntriesAPI,
   getTimelineGameAPI,
-  getTimelinesAPI
+  getTimelinesAPI,
+  removeEntryAPI,
+  getPublicEntriesAPI
 } from '@/services/allAPI'
-
-const entryTypes = {
-  milestone: { label: "Milestone", icon: Flag, text: "text-blue-500", border: "border-l-blue-500" },
-  note: { label: "Note to remember", icon: StickyNote, text: "text-green-500", border: "border-l-green-500" },
-  memory: { label: "Memorable moment", icon: Heart, text: "text-pink-500", border: "border-l-pink-500" },
-  review: { label: "Review", icon: Star, text: "text-yellow-500", border: "border-l-yellow-500" },
-  achievement: { label: "Achievement", icon: Trophy, text: "text-amber-500", border: "border-l-amber-500" },
-  boss: { label: "Boss", icon: Skull, text: "text-red-500", border: "border-l-red-500" }
-}
+import { Switch } from '@/components/ui/switch'
 
 const statuses = [
   { value: "tracking", icon: Eye },
@@ -88,245 +83,291 @@ const statuses = [
   { value: "completed", icon: CircleCheck }
 ]
 
+const entryTypes = {
+  milestone: { label: "Milestone", icon: <Flag size={16} className='text-blue-500' /> },
+  note: { label: "Note", icon: <StickyNote size={16} className='text-green-500' /> },
+  memory: { label: "Memorable moment", icon: <Heart size={16} className='text-pink-500' /> },
+  review: { label: "Review", icon: <Star size={16} className='text-yellow-500' /> },
+  achievement: { label: "Achievement", icon: <Trophy size={16} className='text-amber-500' /> },
+  boss: { label: "Boss", icon: <Skull size={16} className='text-red-500' /> }
+}
+
+const emptyForm = { type: "", title: "", date: "", content: "", rating: "", attempts: "", isPublic: false }
+
 function Timeline() {
 
-  const [gameLoading, setGameLoading] = useState(false)
-  const [timelinesLoading, setTimelinesLoading] = useState(false)
-  const [entriesLoading, setEntriesLoading] = useState(false)
   const [game, setGame] = useState(null)
   const [timelines, setTimelines] = useState([])
   const [entries, setEntries] = useState([])
-  const [newTimelineName, setNewTimelineName] = useState("")
-  const [newType, setNewType] = useState("note")
-  const [newEntryTitle, setNewEntryTitle] = useState("")
-  const [newEntryDate, setNewEntryDate] = useState("")
-  const [newEntryContent, setNewEntryContent] = useState("")
-  const [newEntryRating, setNewEntryRating] = useState("")
-  const [newEntryAttempts, setNewEntryAttempts] = useState("")
-  const [selectedEntry, setSelectedEntry] = useState(null)
-  const [newTimelineOpen, setNewTimelineOpen] = useState(false)
-  const [newEntryOpen, setNewEntryOpen] = useState(false)
+  const [timelineLoading, setTimelineLoading] = useState(false)
+  const [entryLoading, setEntryLoading] = useState(false)
   const [view, setView] = useState("timeline")
+  const [publicEntries, setPublicEntries] = useState([])
+  const [publicLoading, setPublicLoading] = useState(false)
+
+  const [timelineName, setTimelineName] = useState("")
+  const [timelineOpen, setTimelineOpen] = useState(false)
+
+  const [form, setForm] = useState(emptyForm)
+  const [formOpen, setFormOpen] = useState(false)
+  const [editedEntry, setEditedEntry] = useState(null)
+  const [selectedEntry, setSelectedEntry] = useState(null)
+  const [deletedEntry, setdeletedEntry] = useState(null)
+  const [saving, setSaving] = useState(false)
+
+  const [files, setFiles] = useState([])
+  const [savedImages, setSavedImages] = useState([])
 
   const { id } = useParams()
   const { loggedIn, authLoading } = useAuth()
 
   const [searchParams, setSearchParams] = useSearchParams()
   const typeFilter = searchParams.get("type") || "all"
-  const timelineId = searchParams.get("timeline") || timelines[0]?._id
-
-  const activeTimeline = timelines.find((timeline) => timeline._id === timelineId) || timelines[0]
+  const selectedTimeline = timelines.find((timeline) => timeline._id === searchParams.get("timeline")) || timelines[0]
 
   useEffect(() => {
     if (authLoading) return
-
     if (loggedIn) {
       getGame()
       getTimelines()
     } else {
       setGame(null)
       setTimelines([])
-      setGameLoading(false)
-      setTimelinesLoading(false)
     }
   }, [loggedIn, authLoading, id])
 
   useEffect(() => {
-    if (!activeTimeline?._id) {
-      setEntries([])
-      setEntriesLoading(false)
-      return
-    }
-
-    getEntries(activeTimeline._id)
-  }, [activeTimeline?._id])
+    if (selectedTimeline) getEntries()
+    else setEntries([])
+  }, [selectedTimeline?._id])
 
   const getGame = async () => {
     try {
-      setGameLoading(true)
-      const response = await getTimelineGameAPI(id)
-      setGame(response)
+      setGame(await getTimelineGameAPI(id))
     } catch (error) {
       toast.add({
         title: 'Error',
-        description: 'Failed to get game',
+        description: "Failed to get game",
         type: 'error'
       })
-    } finally {
-      setGameLoading(false)
     }
   }
 
   const getTimelines = async () => {
     try {
-      setTimelinesLoading(true)
-      const response = await getTimelinesAPI(id)
-      setTimelines(response)
+      setTimelineLoading(true)
+      setTimelines(await getTimelinesAPI(id))
     } catch (error) {
       toast.add({
         title: 'Error',
-        description: 'Failed to get timelines',
+        description: "Failed to get timelines",
         type: 'error'
       })
     } finally {
-      setTimelinesLoading(false)
-    }
-  }
-
-  const getEntries = async (activeId) => {
-    try {
-      setEntriesLoading(true)
-      const response = await getAllEntriesAPI(activeId)
-      console.log(response)
-      setEntries(response)
-    } catch (error) {
-      toast.add({
-        title: 'Error',
-        description: 'Failed to get entries',
-        type: 'error'
-      })
-    } finally {
-      setEntriesLoading(false)
-    }
-  }
-
-  const changeStatus = async (status) => {
-    try {
-      await changeStatusAPI(id, status)
-      setGame((prev) => ({ ...prev, status }))
-    } catch (error) {
-      toast.add({
-        title: 'Error',
-        description: 'Failed to change status',
-        type: 'error'
-      })
+      setTimelineLoading(false)
     }
   }
 
   const createTimeline = async () => {
-    if (!newTimelineName.trim()) {
+    if (!timelineName) {
       toast.add({
         title: 'Error',
-        description: 'Timeline name is required',
+        description: "Timeline name is required",
         type: 'error'
       })
       return
     }
 
     try {
-      await createTimelineAPI(id, newTimelineName.trim())
-      setNewTimelineName("")
-      setNewTimelineOpen(false)
+      await createTimelineAPI(id, timelineName)
+      setTimelineName("")
+      setTimelineOpen(false)
       toast.add({
         title: 'Success',
-        description: 'Timeline created',
+        description: "Timeline created",
         type: 'success'
       })
       getTimelines()
     } catch (error) {
       toast.add({
         title: 'Error',
-        description: 'Failed to create timeline',
+        description: "Failed to create timeline",
         type: 'error'
       })
     }
   }
 
-  const createEntry = async () => {
-    if (!newEntryTitle.trim()) {
-      toast.add({
-        title: 'Error',
-        description: 'Entry title is required',
-        type: 'error'
-      })
-      return
-    }
-
-    if (!newEntryDate) {
-      toast.add({
-        title: 'Error',
-        description: 'Entry date is required',
-        type: 'error'
-      })
-      return
-    }
-
-    if (newType === "review" && (newEntryRating < 1 || newEntryRating > 10)) {
-      toast.add({
-        title: 'Error',
-        description: 'Rating must be between 1 and 10',
-        type: 'error'
-      })
-      return
-    }
-
-    if (newType === "boss" && newEntryAttempts < 1) {
-      toast.add({
-        title: 'Error',
-        description: 'Attempts must be at least 1',
-        type: 'error'
-      })
-      return
-    }
-
-    const entryData = {
-      type: newType,
-      title: newEntryTitle.trim(),
-      content: newEntryContent.trim(),
-      entryDate: newEntryDate,
-      images: [], // image upload comes later with cloudinary
-      ...(newType === "review" && { rating: Number(newEntryRating) }),
-      ...(newType === "boss" && { attempts: Number(newEntryAttempts) })
-    }
-
+  const getEntries = async () => {
     try {
-      await createEntryAPI(activeTimeline._id, entryData)
-      setNewEntryTitle("")
-      setNewEntryDate("")
-      setNewEntryContent("")
-      setNewEntryRating("")
-      setNewEntryAttempts("")
-      setNewType("note")
-      setNewEntryOpen(false)
-      toast.add({
-        title: 'Success',
-        description: 'Entry created',
-        type: 'success'
-      })
-      getEntries(activeTimeline._id)
+      setEntryLoading(true)
+      setEntries(await getAllEntriesAPI(selectedTimeline._id))
     } catch (error) {
       toast.add({
         title: 'Error',
-        description: 'Failed to create entry',
+        description: "Failed to get entries",
+        type: 'error'
+      })
+    } finally {
+      setEntryLoading(false)
+    }
+  }
+
+  const getPublicEntries = async () => {
+    try {
+      setPublicLoading(true)
+      setPublicEntries(await getPublicEntriesAPI(game.gameId))
+    } catch (error) {
+      console.log(error)
+      toast.add({
+        title: 'Error',
+        description: "Failed to get public entries",
+        type: 'error'
+      })
+    } finally {
+      setPublicLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (view === "public" && game) getPublicEntries()
+  }, [view, game?.gameId])
+
+  const changeStatus = async (status) => {
+    try {
+      await changeStatusAPI(id, status)
+      setGame({ ...game, status })
+    } catch (error) {
+      toast.add({
+        title: 'Error',
+        description: "Failed to change status",
         type: 'error'
       })
     }
   }
 
-  const updateParam = (key, value, fallback) => {
+  const openCreate = () => {
+    setEditedEntry(null)
+    setForm(emptyForm)
+    setFormOpen(true)
+    setFiles([])
+    setSavedImages([])
+  }
+
+  const openEdit = (entry) => {
+    setEditedEntry(entry)
+    setForm({
+      type: entry.type,
+      title: entry.title,
+      date: entry.date.slice(0, 10),
+      content: entry.content || "",
+      rating: entry.rating || "",
+      attempts: entry.attempts || "",
+      isPublic: entry.isPublic || false
+    })
+    setSelectedEntry(null)
+    setFormOpen(true)
+    setFiles([])
+    setSavedImages(entry.images || [])
+  }
+
+  const saveEntry = async () => {
+    if (!form.title || !form.date) {
+      toast.add({
+        title: 'Error',
+        description: "Title and Date required",
+        type: 'error'
+      })
+      return
+    }
+    if (form.type === "review" && (form.rating < 1 || form.rating > 10)) {
+      toast.add({
+        title: 'Error',
+        description: "Rating must be between 1 and 10",
+        type: 'error'
+      })
+      return
+    }
+
+    const data = new FormData()
+    data.append('gameId', game.gameId)
+    data.append('type', form.type)
+    data.append('title', form.title)
+    data.append('content', form.content)
+    data.append('date', form.date)
+    data.append('isPublic', form.isPublic)
+    if (form.type === "review") data.append('rating', form.rating)
+    if (form.type === "boss") data.append('attempts', form.attempts)
+    data.append('savedImages', JSON.stringify(savedImages.map((img) => img.publicId)))
+    files.forEach((file) => data.append('images', file))
+
+    try {
+      setSaving(true)
+      if (editedEntry) await editEntryAPI(editedEntry._id, data)
+      else await createEntryAPI(selectedTimeline._id, data)
+
+      toast.add({
+        title: 'Success',
+        description: editedEntry ? 'Entry updated' : 'Entry created',
+        type: 'success'
+      })
+      setFormOpen(false)
+      getEntries()
+      getTimelines()
+    } catch (error) {
+      toast.add({
+        title: 'Error',
+        description: "Failed to save entry",
+        type: 'error'
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const deleteEntry = async () => {
+    try {
+      setSaving(true)
+      await removeEntryAPI(deletedEntry._id)
+      toast.add({
+        title: 'Success',
+        description: 'Entry deleted',
+        type: 'success'
+      })
+      setdeletedEntry(null)
+      getEntries()
+      getTimelines()
+    } catch (error) {
+      toast.add({
+        title: 'Error',
+        description: "Failed to delete entry",
+        type: 'error'
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const updateParam = (key, value) => {
     const params = new URLSearchParams(searchParams)
-
-    if (value === fallback) params.delete(key)
-    else params.set(key, value)
-
+    if (value) params.set(key, value)
+    else params.delete(key)
     setSearchParams(params)
   }
 
-  const sortedEntries = [...entries].sort(
-    (a, b) => new Date(b.date) - new Date(a.date)
-  )
+  const matchesFilter = (entry) =>
+    typeFilter === "all" ||
+    (typeFilter === "images" && entry.images?.length > 0) ||
+    entry.type === typeFilter
 
-  const filteredEntries = sortedEntries.filter((entry) => {
-    if (typeFilter === "all") return true
-    if (typeFilter === "images") return entry.images?.length > 0
-    return entry.type === typeFilter
-  })
+  const filteredEntries = entries
+    .filter(matchesFilter)
+    .sort((a, b) => new Date(b.date) - new Date(a.date))
+
+  const filteredPublicEntries = publicEntries.filter(matchesFilter)
 
   const groupedEntries = Object.groupBy(filteredEntries, (entry) =>
-    new Date(entry.date).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+    new Date(entry.date).toLocaleDateString('en', { month: 'long', year: 'numeric' })
   )
-
-  const galleryEntries = filteredEntries.filter((entry) => entry.images?.length > 0)
 
   return (
     <>
@@ -349,10 +390,10 @@ function Timeline() {
           <BreadcrumbSeparator />
 
           <BreadcrumbItem>
-            {gameLoading || !game ?
-              <Skeleton className='h-4 w-24' />
-              :
+            {game ?
               <BreadcrumbPage>{game.name}</BreadcrumbPage>
+              :
+              <Skeleton className='h-4 w-24' />
             }
           </BreadcrumbItem>
         </BreadcrumbList>
@@ -361,165 +402,91 @@ function Timeline() {
       <div className='flex flex-col lg:flex-row gap-5 mx-5 my-4'>
 
         {/* sidebar */}
-        <aside className='flex flex-col gap-4 lg:w-72 lg:shrink-0 lg:sticky lg:top-4 lg:self-start'>
-          <Card className='gap-0 p-0 overflow-hidden bg-linear-to-br from-blue-900/30 via-background to-background'>
-            {gameLoading || !game ?
+        <div className='flex flex-col gap-4 md:w-72'>
+          <Card className='p-4 bg-background'>
+            {game ?
               <>
-                <div className='flex items-center gap-3 p-4'>
-                  <Skeleton className='size-14 rounded-xl' />
-
-                  <div className='flex flex-col gap-2 flex-1'>
-                    <Skeleton className='h-3 w-1/2' />
-                    <Skeleton className='h-6 w-3/4' />
-                  </div>
-                </div>
-
-                <div className='px-4 pb-4'>
-                  <Skeleton className='h-9 w-full' />
-                </div>
-              </>
-              :
-              <>
-                <div className='flex items-center gap-3 p-4'>
+                <div className='flex items-center gap-3'>
                   {game.coverImage ?
-                    <img
-                      src={game.coverImage}
-                      alt={game.name}
-                      className='size-14 shrink-0 rounded-xl border object-cover'
-                    />
+                    <img src={game.coverImage} alt={game.name} className='size-14 rounded-xl border object-cover' />
                     :
-                    <div className='p-3 rounded-xl border bg-background'>
+                    <div className='p-3 rounded-xl border'>
                       <Gamepad2 size='24' className='text-blue-500' />
                     </div>
                   }
 
-                  <div className='min-w-0'>
-                    <p className='text-xs uppercase tracking-widest text-muted-foreground'>
-                      Game journal
-                    </p>
-
-                    <h1 className='text-2xl font-bold leading-tight truncate'>
-                      {game.name}
-                    </h1>
-                  </div>
+                  <h1 className='text-2xl font-bold'>{game.name}</h1>
                 </div>
 
-                <div className='px-4 pb-4'>
-                  <Select value={game.status} onValueChange={changeStatus}>
-                    <SelectTrigger className='w-full capitalize bg-background'>
-                      <SelectValue />
-                    </SelectTrigger>
+                <Select value={game.status} onValueChange={changeStatus}>
+                  <SelectTrigger className='w-full capitalize'>
+                    <SelectValue />
+                  </SelectTrigger>
 
-                    <SelectContent>
-                      <SelectGroup>
-                        {statuses.map(({ value, icon: Icon }) => (
-                          <SelectItem key={value} value={value} className='capitalize'>
-                            <Icon />
-                            {value}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
+                  <SelectContent>
+                    <SelectGroup>
+                      {statuses.map(({ value, icon: Icon }) => (
+                        <SelectItem key={value} value={value} className='capitalize'>
+                          <Icon />
+                          {value}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </>
+              :
+              <>
+                <div className='flex items-center gap-3'>
+                  <Skeleton className='size-14 rounded-xl' />
+                  <Skeleton className='h-8 w-40' />
                 </div>
+                <Skeleton className='h-9 w-full' />
               </>
             }
           </Card>
 
-          {/* timeline picker, select on mobile */}
-          <div className='lg:hidden'>
-            {timelinesLoading ?
-              <Skeleton className='h-9 w-full' />
-              :
-              <Select
-                value={activeTimeline?._id ?? ""}
-                onValueChange={(value) => updateParam("timeline", value, timelines[0]?._id)}
-                disabled={timelines.length === 0}
-              >
-                <SelectTrigger className='w-full bg-background'>
-                  <Route />
-                  <SelectValue placeholder='No timelines'>{activeTimeline?.name}</SelectValue>
-                </SelectTrigger>
-
-                <SelectContent>
-                  <SelectGroup>
-                    {timelines.map((timeline) => (
-                      <SelectItem key={timeline._id} value={timeline._id}>
-                        {timeline.name}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            }
-          </div>
-
-          {/* timeline picker, list on desktop */}
-          <Card className='hidden lg:flex gap-0 p-0 overflow-hidden bg-background'>
+          <Card className='flex flex-col gap-0 p-0 overflow-hidden bg-background'>
             <div className='flex items-center justify-between p-3'>
               <h2 className='flex items-center gap-2 text-sm font-semibold'>
                 <Route size='16' />
                 Timelines
               </h2>
 
-              <Button size='icon-sm' variant='ghost' onClick={() => setNewTimelineOpen(true)}>
+              <Button size='icon-sm' variant='ghost' onClick={() => setTimelineOpen(true)}>
                 <Plus />
               </Button>
             </div>
 
             <Separator />
 
-            <div className='flex flex-col gap-1 p-2'>
-              {timelinesLoading ?
+            <div className='flex flex-col gap-1 p-2 max-h-[50vh] overflow-y-auto'>
+              {timelineLoading ?
                 Array.from({ length: 3 }).map((_, i) => (
                   <Skeleton key={i} className='h-10 w-full' />
                 ))
                 : timelines.length > 0 ?
-                  timelines.map((timeline) => {
-                    const isActive = timeline._id === activeTimeline?._id
-
-                    return (
-                      <button
-                        key={timeline._id}
-                        onClick={() => updateParam("timeline", timeline._id, timelines[0]._id)}
-                        className={`flex items-center justify-between gap-2 w-full rounded-md border-l-4 px-3 py-2 text-left text-sm hover:bg-accent ${isActive ? 'bg-accent font-medium border-l-blue-500' : 'border-l-transparent'}`}
-                      >
-                        <span className='block truncate'>{timeline.name}</span>
-
-                        <Badge variant='outline'>{timeline.entryCount ?? 0}</Badge>
-                      </button>
-                    )
-                  })
+                  timelines.map((timeline) => (
+                    <Button key={timeline._id} variant={timeline._id === selectedTimeline?._id ? "secondary" : "ghost"} onClick={() => updateParam("timeline", timeline._id)}>
+                      {timeline.name}
+                    </Button>
+                  ))
                   :
                   <p className='p-2 text-sm text-muted-foreground'>
                     No timelines yet
                   </p>
               }
             </div>
-
-            <Separator />
-
-            <div className='p-2'>
-              <Button variant='ghost' className='w-full justify-start' onClick={() => setNewTimelineOpen(true)}>
-                <Plus />
-                New timeline
-              </Button>
-            </div>
           </Card>
 
-          <Button
-            variant='outline'
-            className='lg:hidden'
-            onClick={() => setNewTimelineOpen(true)}
-          >
+          <Button variant='outline' className='lg:hidden' onClick={() => setTimelineOpen(true)}>
             <Plus />
             New timeline
           </Button>
-        </aside>
+        </div>
 
-        {/* main */}
-        <main className='flex-1 min-w-0'>
-          {!timelinesLoading && !activeTimeline ?
+        <div className='flex-1'>
+          {!timelineLoading && !selectedTimeline ?
             <Empty className='h-100'>
               <EmptyHeader>
                 <EmptyMedia>
@@ -539,17 +506,17 @@ function Timeline() {
             <>
               <div className='flex flex-wrap items-center justify-between gap-3'>
                 <div>
-                  {timelinesLoading || !activeTimeline ?
+                  {selectedTimeline ?
                     <>
-                      <Skeleton className='h-7 w-40 mb-2' />
-                      <Skeleton className='h-4 w-24' />
-                    </>
-                    :
-                    <>
-                      <h2 className='text-2xl font-bold'>{activeTimeline.name}</h2>
+                      <h2 className='text-2xl font-bold'>{selectedTimeline.name}</h2>
                       <p className='text-sm text-muted-foreground'>
                         {entries.length} entries
                       </p>
+                    </>
+                    :
+                    <>
+                      <Skeleton className='h-7 w-40 mb-2' />
+                      <Skeleton className='h-4 w-24' />
                     </>
                   }
                 </div>
@@ -567,18 +534,18 @@ function Timeline() {
 
                     <Button
                       size='sm'
-                      variant={view === "gallery" ? "secondary" : "ghost"}
-                      onClick={() => setView("gallery")}
+                      variant={view === "public" ? "secondary" : "ghost"}
+                      onClick={() => setView("public")}
                     >
-                      <Images />
-                      <span className='hidden sm:inline'>Gallery</span>
+                      <Globe />
+                      <span className='hidden sm:inline'>Public</span>
                     </Button>
                   </div>
 
                   <Button
                     className='bg-blue-900 hover:bg-blue-900/80'
-                    disabled={!activeTimeline}
-                    onClick={() => setNewEntryOpen(true)}
+                    disabled={!selectedTimeline}
+                    onClick={openCreate}
                   >
                     <Plus />
                     <span className='hidden sm:inline'>Add entry</span>
@@ -586,13 +553,13 @@ function Timeline() {
                 </div>
               </div>
 
-              {/* filter chips */}
+              {/* filters */}
               <div className='flex items-center gap-2 mt-5 pb-1 overflow-x-auto'>
                 <Button
                   size='sm'
                   variant={typeFilter === "all" ? "default" : "outline"}
                   className='rounded-full'
-                  onClick={() => updateParam("type", "all", "all")}
+                  onClick={() => updateParam("type", "")}
                 >
                   All
                 </Button>
@@ -601,30 +568,31 @@ function Timeline() {
                   size='sm'
                   variant={typeFilter === "images" ? "default" : "outline"}
                   className='rounded-full'
-                  onClick={() => updateParam("type", "images", "all")}
+                  onClick={() => updateParam("type", "images")}
                 >
                   <Image />
                   Images
                 </Button>
 
-                {Object.entries(entryTypes).map(([value, { label, icon: Icon, text }]) => (
+                {Object.keys(entryTypes).map((value) => (
                   <Button
                     key={value}
                     size='sm'
                     variant={typeFilter === value ? "default" : "outline"}
-                    className='rounded-full shrink-0'
-                    onClick={() => updateParam("type", value, "all")}
+                    className='rounded-full'
+                    onClick={() => updateParam("type", value)}
                   >
-                    <Icon className={typeFilter === value ? '' : text} />
-                    {label}
+                    {entryTypes[value].icon}
+                    {entryTypes[value].label}
                   </Button>
                 ))}
               </div>
 
               <Separator className='my-4' />
 
+              {/* timeline view */}
               {view === "timeline" && (
-                entriesLoading ?
+                entryLoading ?
                   <div className='ml-3 mt-5 border-l'>
                     {Array.from({ length: 3 }).map((_, i) => (
                       <div key={i} className='relative pl-8 pb-6'>
@@ -634,46 +602,39 @@ function Timeline() {
                   </div>
                   : filteredEntries.length > 0 ?
                     <div className='ml-3 mt-5 border-l'>
-                      {Object.entries(groupedEntries).map(([month, monthEntries]) => (
+                      {Object.entries(groupedEntries).map(([month, entries]) => (
                         <div key={month}>
                           <h3 className='flex items-center gap-2 -ml-3 mb-4 text-lg font-bold'>
                             <Calendar size='20' className='bg-background' />
                             {month}
                           </h3>
 
-                          {monthEntries.map((entry) => {
-                            const { icon: Icon, text, border, label } = entryTypes[entry.type]
-
-                            return (
-                              <div key={entry._id} className='relative pl-8 pb-6'>
-                                <div className='absolute -left-4 top-3 p-2 rounded-full border bg-background'>
-                                  <Icon size='16' className={text} />
-                                </div>
-
-                                <Card
-                                  className={`p-0 gap-0 overflow-hidden bg-background border-l-4 cursor-pointer hover:bg-accent ${border}`}
-                                  onClick={() => setSelectedEntry(entry)}
-                                >
-                                  <CardFooter className='flex items-center justify-between gap-2 p-3'>
-                                    <div className='min-w-0'>
-                                      <h4 className='font-semibold truncate'>
-                                        {entry.title}
-                                      </h4>
-
-                                      <span className='text-xs text-muted-foreground'>
-                                        {new Date(entry.date).toLocaleDateString()}
-                                      </span>
-                                    </div>
-
-                                    <div className='flex items-center gap-2'>
-                                      {entry.images?.length > 0 && <Image size='16' className='text-muted-foreground' />}
-                                      <Badge variant='outline'>{label}</Badge>
-                                    </div>
-                                  </CardFooter>
-                                </Card>
+                          {entries.map((entry) => (
+                            <div key={entry._id} className='relative pl-8 pb-6'>
+                              <div className='absolute -left-4 top-3 p-2 rounded-full border bg-background'>
+                                {entryTypes[entry.type].icon}
                               </div>
-                            )
-                          })}
+
+                              <Card
+                                className='p-0 gap-0 bg-background cursor-pointer hover:bg-accent'
+                                onClick={() => setSelectedEntry(entry)}
+                              >
+                                <CardFooter className='flex items-center justify-between gap-2 p-3'>
+                                  <div>
+                                    <h4 className='font-semibold'>{entry.title}</h4>
+                                    <span className='text-xs text-muted-foreground'>
+                                      {new Date(entry.date).toLocaleDateString()}
+                                    </span>
+                                  </div>
+
+                                  <div className='flex items-center gap-2'>
+                                    {entry.images?.length > 0 && <Image size='16' className='text-muted-foreground' />}
+                                    <Badge variant='outline'>{entryTypes[entry.type].label}</Badge>
+                                  </div>
+                                </CardFooter>
+                              </Card>
+                            </div>
+                          ))}
                         </div>
                       ))}
                     </div>
@@ -697,90 +658,114 @@ function Timeline() {
                     </Empty>
               )}
 
-              {view === "gallery" && (
-                entriesLoading ?
-                  <div className='columns-[250px]'>
-                    {Array.from({ length: 4 }).map((_, i) => (
-                      <Skeleton key={i} className='h-48 w-full mb-5 break-inside-avoid' />
+              {/* public notes view */}
+              {view === "public" && (
+                publicLoading ?
+                  <div className='grid gap-4'>
+                    {Array.from({ length: 3 }).map((_, i) => (
+                      <Skeleton key={i} className='h-28 w-full' />
                     ))}
                   </div>
-                  : galleryEntries.length > 0 ?
-                    <div className='columns-[250px]'>
-                      {galleryEntries.map((entry) => {
-                        const { icon: Icon, text, border, label } = entryTypes[entry.type]
+                  : filteredPublicEntries.length > 0 ?
+                    <div className='grid gap-4'>
+                      {filteredPublicEntries.map((entry) => (
+                        <Card
+                          key={entry._id}
+                          className='p-4 gap-3 bg-background cursor-pointer hover:bg-accent'
+                          onClick={() => setSelectedEntry(entry)}
+                        >
+                          <div className='flex items-center justify-between gap-2'>
+                            <div className='flex items-center gap-2'>
+                              {entry.userId?.picture ? (
+                                <img
+                                  src={entry.userId.picture}
+                                  alt={entry.userId.username}
+                                  className='size-9 rounded-full object-cover'
+                                />
+                              ) : (
+                                <div className='size-9 rounded-full bg-muted flex items-center justify-center'>
+                                  <span className='text-sm font-semibold'>
+                                    {entry.userId?.username?.[0]?.toUpperCase() || "?"}
+                                  </span>
+                                </div>
+                              )}
 
-                        return (
-                          <Card
-                            key={entry._id}
-                            className={`gap-0 p-0 overflow-hidden mb-5 bg-background border-l-4 cursor-pointer hover:bg-accent break-inside-avoid ${border}`}
-                            onClick={() => setSelectedEntry(entry)}
-                          >
-                            <img
-                              src={entry.images[0]}
-                              alt={entry.title}
-                              className="w-full h-auto object-contain"
-                            />
+                              <div>
+                                <p className='text-sm font-semibold'>
+                                  {entry.userId?.username || "Unknown user"}
+                                </p>
+                                <span className='text-xs text-muted-foreground'>
+                                  {new Date(entry.date).toLocaleDateString()}
+                                </span>
+                              </div>
+                            </div>
 
-                            <CardFooter className="flex flex-col gap-2 p-3 bg-background">
-                              <span className={`flex items-center gap-1 text-sm ${text}`}>
-                                <Icon size='14' />
-                                {label}
-                              </span>
+                            <Badge variant='outline'>
+                              {entryTypes[entry.type].label}
+                            </Badge>
+                          </div>
 
-                              <span className="text-base w-full text-center truncate">
-                                {entry.title}
-                              </span>
+                          <h4 className='font-semibold'>{entry.title}</h4>
 
-                              <span className='text-xs text-muted-foreground'>
-                                {new Date(entry.entryDate).toLocaleDateString()}
-                              </span>
-                            </CardFooter>
-                          </Card>
-                        )
-                      })}
+                          {entry.content && (
+                            <p className='text-sm line-clamp-3'>
+                              {entry.content}
+                            </p>
+                          )}
+
+                          {entry.images?.length > 0 && (
+                            <div className='flex gap-2 overflow-x-auto'>
+                              {entry.images.map((image) => (
+                                <img
+                                  key={image.publicId}
+                                  src={image.url}
+                                  alt={entry.title}
+                                  className='size-20 rounded-md object-cover'
+                                />
+                              ))}
+                            </div>
+                          )}
+                        </Card>
+                      ))}
                     </div>
                     :
                     <Empty className='h-100'>
                       <EmptyHeader>
                         <EmptyMedia>
-                          <Images size={50} />
+                          <Globe size={50} />
                         </EmptyMedia>
-
-                        <EmptyTitle className='text-3xl'>
-                          No images yet
-                        </EmptyTitle>
-
+                        <EmptyTitle className='text-3xl'>No public notes</EmptyTitle>
                         <EmptyDescription className='text-xl'>
-                          Entries with screenshots will show up here
+                          {publicEntries.length === 0
+                            ? "No one has shared an entry for this game yet"
+                            : "Nothing matches this filter"}
                         </EmptyDescription>
                       </EmptyHeader>
                     </Empty>
               )}
             </>
           }
-        </main>
+        </div>
       </div>
 
       {/* new timeline dialog */}
-      <Dialog open={newTimelineOpen} onOpenChange={setNewTimelineOpen}>
+      <Dialog open={timelineOpen} onOpenChange={setTimelineOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>New timeline</DialogTitle>
             <DialogDescription>
-              Start a separate run of {game?.name}
+              Add a timeline to {game?.name}
             </DialogDescription>
           </DialogHeader>
 
-          <div className='grid gap-4'>
-            <div className='grid gap-2'>
-              <Label htmlFor="timeline-name">Name</Label>
-              <Input
-                id="timeline-name"
-                placeholder="Main run, Blind run, NG+..."
-                value={newTimelineName}
-                onChange={(e) => setNewTimelineName(e.target.value)}
-              />
-            </div>
+          <div className='grid gap-2'>
+            <Label htmlFor="timeline-name">Name</Label>
+            <Input
+              id="timeline-name"
+              placeholder="Enter timeline name"
+              value={timelineName}
+              onChange={(e) => setTimelineName(e.target.value)}
+            />
           </div>
 
           <DialogFooter>
@@ -791,29 +776,29 @@ function Timeline() {
         </DialogContent>
       </Dialog>
 
-      {/* new entry dialog */}
-      <Dialog open={newEntryOpen} onOpenChange={setNewEntryOpen}>
+      {/* entry form dialog */}
+      <Dialog open={formOpen} onOpenChange={setFormOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>New entry</DialogTitle>
+            <DialogTitle>{editedEntry ? 'Edit entry' : 'New entry'}</DialogTitle>
             <DialogDescription>
-              Add a memory to {activeTimeline?.name}
+              {selectedTimeline?.name}
             </DialogDescription>
           </DialogHeader>
 
           <div className='grid gap-4'>
             <div className='grid gap-2'>
               <Label>Type</Label>
-              <Select value={newType} onValueChange={setNewType}>
+              <Select value={form.type} onValueChange={(type) => setForm({ ...form, type })}>
                 <SelectTrigger className='w-full'>
                   <SelectValue />
                 </SelectTrigger>
 
                 <SelectContent>
                   <SelectGroup>
-                    {Object.entries(entryTypes).map(([value, { label, icon: Icon }]) => (
+                    {Object.entries(entryTypes).map(([value, { label, icon }]) => (
                       <SelectItem key={value} value={value}>
-                        <Icon />
+                        {icon}
                         {label}
                       </SelectItem>
                     ))}
@@ -826,9 +811,9 @@ function Timeline() {
               <Label htmlFor="title">Title</Label>
               <Input
                 id="title"
-                placeholder="Give this entry a title"
-                value={newEntryTitle}
-                onChange={(e) => setNewEntryTitle(e.target.value)}
+                placeholder="Enter title"
+                value={form.title}
+                onChange={(e) => setForm({ ...form, title: e.target.value })}
               />
             </div>
 
@@ -837,12 +822,12 @@ function Timeline() {
               <Input
                 id="date"
                 type="date"
-                value={newEntryDate}
-                onChange={(e) => setNewEntryDate(e.target.value)}
+                value={form.date}
+                onChange={(e) => setForm({ ...form, date: e.target.value })}
               />
             </div>
 
-            {newType === "review" && (
+            {form.type === "review" && (
               <div className='grid gap-2'>
                 <Label htmlFor="rating">Rating (1-10)</Label>
                 <Input
@@ -850,21 +835,21 @@ function Timeline() {
                   type="number"
                   min="1"
                   max="10"
-                  value={newEntryRating}
-                  onChange={(e) => setNewEntryRating(e.target.value)}
+                  value={form.rating}
+                  onChange={(e) => setForm({ ...form, rating: e.target.value })}
                 />
               </div>
             )}
 
-            {newType === "boss" && (
+            {form.type === "boss" && (
               <div className='grid gap-2'>
                 <Label htmlFor="attempts">Attempts</Label>
                 <Input
                   id="attempts"
                   type="number"
                   min="1"
-                  value={newEntryAttempts}
-                  onChange={(e) => setNewEntryAttempts(e.target.value)}
+                  value={form.attempts}
+                  onChange={(e) => setForm({ ...form, attempts: e.target.value })}
                 />
               </div>
             )}
@@ -873,53 +858,77 @@ function Timeline() {
               <Label htmlFor="content">Content</Label>
               <Textarea
                 id="content"
-                placeholder="Write about it..."
-                value={newEntryContent}
-                onChange={(e) => setNewEntryContent(e.target.value)}
+                placeholder="Write something..."
+                value={form.content}
+                onChange={(e) => setForm({ ...form, content: e.target.value })}
+              />
+            </div>
+
+            <div className='flex items-center justify-between'>
+              <Label htmlFor="isPublic">Make public</Label>
+              <Switch
+                id="isPublic"
+                checked={form.isPublic}
+                onCheckedChange={(isPublic) => setForm({ ...form, isPublic })}
               />
             </div>
 
             <div className='grid gap-2'>
               <Label htmlFor="images">Images</Label>
-              <Input id="images" type="file" accept="image/*" multiple />
+              {savedImages.length > 0 && (
+                <div className='flex flex-wrap gap-2'>
+                  {savedImages.map((img) => (
+                    <div key={img.publicId} className='relative'>
+                      <img src={img.url} alt='' className='size-16 rounded-md object-cover border' />
+                      <button
+                        type='button'
+                        className='absolute -top-1 -right-1 rounded-full bg-destructive text-white size-5 text-xs'
+                        onClick={() => setSavedImages(savedImages.filter((i) => i.publicId !== img.publicId))}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <Input id="images" type="file" accept="image/*" multiple onChange={(e) => setFiles(Array.from(e.target.files))} />
             </div>
           </div>
 
           <DialogFooter>
-            <Button className='bg-blue-900 hover:bg-blue-900/80' onClick={createEntry}>
-              Save entry
+            <Button
+              className='bg-blue-900 hover:bg-blue-900/80'
+              onClick={saveEntry}
+              disabled={saving}
+            >
+              {saving ? 'Saving...' : 'Save'}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* entry details dialog */}
-      <Dialog
-        open={!!selectedEntry}
-        onOpenChange={(open) => !open && setSelectedEntry(null)}
-      >
+      <Dialog open={!!selectedEntry} onOpenChange={() => setSelectedEntry(null)}>
         <DialogContent className='max-h-[90vh] overflow-y-auto'>
           {selectedEntry && (
             <>
               <DialogHeader>
                 <DialogTitle>{selectedEntry.title}</DialogTitle>
                 <DialogDescription>
-                  {entryTypes[selectedEntry.type].label} · {new Date(selectedEntry.entryDate).toLocaleDateString()}
+                  {entryTypes[selectedEntry.type].label} · {new Date(selectedEntry.date).toLocaleDateString()}
                 </DialogDescription>
               </DialogHeader>
 
               {selectedEntry.images?.map((image) => (
                 <img
-                  key={image}
-                  src={image}
+                  key={image.publicId}
+                  src={image.url}
                   alt={selectedEntry.title}
-                  className="w-full h-auto rounded-md"
+                  className='w-full h-auto rounded-md'
                 />
               ))}
 
-              <p className='text-sm'>
-                {selectedEntry.content}
-              </p>
+              <p className='text-sm'>{selectedEntry.content}</p>
 
               {selectedEntry.rating && (
                 <span className='flex items-center gap-1'>
@@ -936,18 +945,47 @@ function Timeline() {
               )}
 
               <DialogFooter>
-                <Button variant='outline'>
+                <Button variant='outline' onClick={() => openEdit(selectedEntry)}>
                   <Pencil />
                   Edit
                 </Button>
 
-                <Button variant='destructive'>
+                <Button
+                  variant='destructive'
+                  onClick={() => {
+                    setdeletedEntry(selectedEntry)
+                    setSelectedEntry(null)
+                  }}
+                >
                   <Trash2 />
                   Delete
                 </Button>
               </DialogFooter>
             </>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* delete dialog */}
+      <Dialog open={!!deletedEntry} onOpenChange={() => setdeletedEntry(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete entry?</DialogTitle>
+            <DialogDescription>
+              "{deletedEntry?.title}" will be permanently deleted.
+            </DialogDescription>
+          </DialogHeader>
+
+          <DialogFooter>
+            <Button variant='outline' onClick={() => setdeletedEntry(null)}>
+              Cancel
+            </Button>
+
+            <Button variant='destructive' onClick={deleteEntry} disabled={saving}>
+              <Trash2 />
+              {saving ? 'Deleting...' : 'Delete'}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </>

@@ -206,16 +206,14 @@ function Games() {
 
   const updateSearchParams = (updates) => {
     setSearchParams((prev) => {
-      const params = new URLSearchParams(prev)
-
-      Object.entries(updates).forEach(([key, value]) => {
-        if (value == null || value == undefined || value == "") {
+      const params = new URLSearchParams(prev);
+      for (const [key, value] of Object.entries(updates)) {
+        if (!value) {
           params.delete(key)
         } else {
           params.set(key, Array.isArray(value) ? value.join(",") : value)
         }
-      })
-
+      }
       return params
     })
   }
@@ -270,9 +268,9 @@ function Games() {
           type: 'success'
         })
       } else {
-        const response = await saveGameAPI(game.id,{
-          name:game.name,
-          coverImage:game.background_image
+        const response = await saveGameAPI(game.id, {
+          name: game.name,
+          coverImage: game.background_image
         })
         setSavedGames((prev) => [...prev, response])
         toast.add({
@@ -588,11 +586,9 @@ function Games() {
             </Empty>
         }
       </div>
-
       {totalPages > 1 && (
         <>
           <Separator />
-
           <div className='flex flex-wrap justify-center items-center pt-2'>
             <Field orientation="horizontal" className='w-auto'>
               <FieldLabel htmlFor="select-rows-per-page">

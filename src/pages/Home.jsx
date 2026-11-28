@@ -51,7 +51,7 @@ function Home() {
         <CardContent className='flex-1'>
           <img
             src='/browse.png'
-            alt='Browsing the games collection'
+            alt='No image available'
             className='w-full h-auto rounded-lg border'
           />
         </CardContent>
@@ -72,7 +72,7 @@ function Home() {
           </CardHeader>
 
           <CardFooter>
-            <Button size='lg' className='bg-blue-900 hover:bg-blue-900/80' render={<Link to='/library' />}>
+            <Button nativeButton='false' size='lg' className='bg-blue-900 hover:bg-blue-900/80' render={<Link to='/library' />}>
               Go to library
               <ArrowRight />
             </Button>
@@ -82,7 +82,7 @@ function Home() {
         <CardContent className='flex-1'>
           <img
             src='/library.png'
-            alt='Your saved games library'
+            alt='No image available'
             className='w-full h-auto rounded-lg border'
           />
         </CardContent>
@@ -113,7 +113,7 @@ function Home() {
         <CardContent className='flex-1'>
           <img
             src='/journal.png'
-            alt='Journal timelines for your playthroughs'
+            alt='No image available'
             className='w-full h-auto rounded-lg border'
           />
         </CardContent>

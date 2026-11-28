@@ -9,6 +9,7 @@ import Library from './pages/Library'
 import Journal from './pages/Journal'
 import GameDetails from './pages/GameDetails'
 import Timeline from './pages/Timeline'
+import Profile from './pages/Profile'
 
 function App() {
 
@@ -19,6 +20,7 @@ function App() {
       <Route path='/' element={<Home/>} />
       <Route path='/login' element={<Login/>}/>
       <Route path='/register' element={<Register/>}/>
+      <Route path='/profile' element={<Profile/>}/>
       <Route path='/games' element={<Games/>}/>
       <Route path='/games/:id' element={<GameDetails/>}/>
       <Route path='/library' element={<Library/>}/>

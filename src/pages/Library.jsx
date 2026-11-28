@@ -174,16 +174,14 @@ function Library() {
 
   const updateSearchParams = (updates) => {
     setSearchParams((prev) => {
-      const params = new URLSearchParams(prev)
-
-      Object.entries(updates).forEach(([key, value]) => {
-        if (value == null || value == undefined || value == "") {
+      const params = new URLSearchParams(prev);
+      for (const [key, value] of Object.entries(updates)) {
+        if (!value) {
           params.delete(key)
         } else {
           params.set(key, Array.isArray(value) ? value.join(",") : value)
         }
-      })
-
+      }
       return params
     })
   }

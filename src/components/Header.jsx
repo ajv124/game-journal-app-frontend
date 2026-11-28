@@ -114,8 +114,6 @@ function Header() {
       </Link>
 
       {/* Nav */}
-
-      {/* Nav */}
       <NavigationMenu className='md:flex hidden'>
         <NavigationMenuList className='flex items-center gap-2'>
           <NavigationMenuItem>
