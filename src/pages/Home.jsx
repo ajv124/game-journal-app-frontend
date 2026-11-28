@@ -40,12 +40,10 @@ function Home() {
             </CardDescription>
           </CardHeader>
 
-          <CardFooter>
-            <Button size='lg' className='bg-blue-900 hover:bg-blue-900/80' render={<Link to='/games' />}>
-              Go to games
-              <ArrowRight />
-            </Button>
-          </CardFooter>
+          <Button size='lg' className='bg-blue-900 hover:bg-blue-900/80' render={<Link to='/games' />}>
+            Go to games
+            <ArrowRight />
+          </Button>
         </div>
 
         <CardContent className='flex-1'>
@@ -71,12 +69,10 @@ function Home() {
             </CardDescription>
           </CardHeader>
 
-          <CardFooter>
-            <Button nativeButton='false' size='lg' className='bg-blue-900 hover:bg-blue-900/80' render={<Link to='/library' />}>
-              Go to library
-              <ArrowRight />
-            </Button>
-          </CardFooter>
+          <Button nativeButton='false' size='lg' className='bg-blue-900 hover:bg-blue-900/80' render={<Link to='/library' />}>
+            Go to library
+            <ArrowRight />
+          </Button>
         </div>
 
         <CardContent className='flex-1'>
@@ -102,12 +98,10 @@ function Home() {
             </CardDescription>
           </CardHeader>
 
-          <CardFooter>
-            <Button size='lg' className='bg-blue-900 hover:bg-blue-900/80' render={<Link to='/journal' />}>
-              Go to journal
-              <ArrowRight />
-            </Button>
-          </CardFooter>
+          <Button size='lg' className='bg-blue-900 hover:bg-blue-900/80' render={<Link to='/journal' />}>
+            Go to journal
+            <ArrowRight />
+          </Button>
         </div>
 
         <CardContent className='flex-1'>

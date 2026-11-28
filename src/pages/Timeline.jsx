@@ -361,7 +361,7 @@ function Timeline() {
 
   const filteredEntries = entries
     .filter(matchesFilter)
-    .sort((a, b) => new Date(b.date) - new Date(a.date))
+    .sort((a, b) => new Date(a.date) - new Date(b.date))
 
   const filteredPublicEntries = publicEntries.filter(matchesFilter)
 
@@ -909,12 +909,15 @@ function Timeline() {
 
       {/* entry details dialog */}
       <Dialog open={!!selectedEntry} onOpenChange={() => setSelectedEntry(null)}>
-        <DialogContent className='max-h-[90vh] overflow-y-auto'>
+        <DialogContent className='w-auto! max-w-[60vw]! h-auto! max-h-[60vh]! overflow-y-auto'>
           {selectedEntry && (
             <>
               <DialogHeader>
-                <DialogTitle>{selectedEntry.title}</DialogTitle>
-                <DialogDescription>
+                <DialogTitle className='text-2xl font-bold'>
+                  {selectedEntry.title}
+                </DialogTitle>
+
+                <DialogDescription className='text-base'>
                   {entryTypes[selectedEntry.type].label} · {new Date(selectedEntry.date).toLocaleDateString()}
                 </DialogDescription>
               </DialogHeader>
@@ -924,43 +927,50 @@ function Timeline() {
                   key={image.publicId}
                   src={image.url}
                   alt={selectedEntry.title}
-                  className='w-full h-auto rounded-md'
+                  className='w-full max-h-100 object-contain rounded-lg'
                 />
               ))}
 
-              <p className='text-sm'>{selectedEntry.content}</p>
+              <p className='text-base'>
+                {selectedEntry.content}
+              </p>
 
-              {selectedEntry.rating && (
-                <span className='flex items-center gap-1'>
-                  <Star size='16' className='fill-current text-yellow-500' />
-                  {selectedEntry.rating}/10
-                </span>
+              <div className='flex items-center gap-4'>
+                {selectedEntry.rating && (
+                  <Badge variant='secondary' className='text-sm px-3 py-1'>
+                    <Star size={16} className='text-yellow-500' />
+                    {selectedEntry.rating}/10
+                  </Badge>
+                )}
+
+                {selectedEntry.attempts && (
+                  <Badge variant='secondary' className='text-sm px-3 py-1'>
+                    <Skull size={16} className='text-red-500' />
+                    Defeated in {selectedEntry.attempts} attempts
+                  </Badge>
+                )}
+              </div>
+
+              {view !== 'public' && (
+                <DialogFooter className='gap-2'>
+                  <Button variant='outline' size='lg' onClick={() => openEdit(selectedEntry)}>
+                    <Pencil />
+                    Edit
+                  </Button>
+
+                  <Button
+                    variant='destructive'
+                    size='lg'
+                    onClick={() => {
+                      setdeletedEntry(selectedEntry)
+                      setSelectedEntry(null)
+                    }}
+                  >
+                    <Trash2 />
+                    Delete
+                  </Button>
+                </DialogFooter>
               )}
-
-              {selectedEntry.attempts && (
-                <span className='flex items-center gap-1'>
-                  <Skull size='16' className='text-red-500' />
-                  Defeated in {selectedEntry.attempts} attempts
-                </span>
-              )}
-
-              <DialogFooter>
-                <Button variant='outline' onClick={() => openEdit(selectedEntry)}>
-                  <Pencil />
-                  Edit
-                </Button>
-
-                <Button
-                  variant='destructive'
-                  onClick={() => {
-                    setdeletedEntry(selectedEntry)
-                    setSelectedEntry(null)
-                  }}
-                >
-                  <Trash2 />
-                  Delete
-                </Button>
-              </DialogFooter>
             </>
           )}
         </DialogContent>
